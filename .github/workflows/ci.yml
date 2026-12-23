@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-and-adk-matrix:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install npm dependencies (pinned sic-escrow-mcp@0.1.0)
+        run: npm ci
+      - name: Install Python package with Google ADK and dev extras
+        run: python -m pip install -e ".[dev]"
+      - name: Run pytest (guardrails, live 15/15 MCP schema parity, native ADK McpToolset + InMemoryRunner)
+        run: python -m pytest -q
+
+  anvil-and-adk-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Foundry (Anvil chainId 31337)
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Install npm and Python dependencies
+        run: |
+          npm ci
+          python -m pip install -e ".[dev]"
+      - name: Run full Google ADK four-task on-chain settlement test suite
+        env:
+          SIC_PYTHON_BIN: python
+        run: |
+          node --test --test-force-exit tests/mcp_settlement.test.mjs
+          python scripts/generate_verification_report.py
+      - name: Verify Foundry Anvil binary responds cleanly on chainId 31337
+        run: |
+          anvil --port 18545 --chain-id 31337 --silent &
+          ANVIL_PID=$!
+          sleep 2
+          cast chain-id --rpc-url http://127.0.0.1:18545 | grep -qx "31337"
+          kill $ANVIL_PID || true
+      - name: Upload verification report
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-report
+          path: verification-report/

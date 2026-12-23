@@ -1,0 +1,30 @@
+=== 1. Compiling & Deploying MockUSDC + SICEscrow v0.3.0 on Local chainId 31337 ===
+RPC endpoint          : http://127.0.0.1:<ephemeral-port> (chainId 31337)
+MockUSDC deployed     : 0x5fbdb2315678afecb367f032d93f642f64180aa3
+SICEscrow deployed    : 0xe7f1725e7734ce288f8367e1bb143e90bb3f0512 (fee=50 bps / 0.50%, reviewWindow=60s)
+Poster agent          : 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 (minted 25.000000 USDC)
+Worker agent          : 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+Fee recipient/arbiter : 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+
+=== 2. Verifying Safe Dry-Run Guardrail via Google ADK Poster Tool (writes disabled) ===
+Dry-run preview       : dryRun=true, writesEnabled=false, feeUsdc=0.020000, workerNetUsdc=3.980000
+
+=== 3. Task 1: Open Bounty -> Worker Claim -> Submit -> Poster Accept (4.00 USDC) ===
+Poster posted Task #1 : tx=0xc13c53fc4a73629b4c28fd478ead936586536793a93ab82c915c293e05dcdfc7 (locked 4.000000 USDC)
+Worker claimed Task #1: tx=0x866de3475d649211fab106420a2f6b0cff397531b8a48eb0146c575845de3c16 | status=Assigned
+Worker submitted #1   : tx=0xd91df2e7ed26bda363cd885999ee3426c36b49594c5f2d09e59eeba8e5b06b95 | status=Submitted
+Poster accepted #1    : tx=0x6bc2f96850204a0c27e338d4c7c3b4fa4c647b1375de892b2bf730374928ac8f | status=Accepted
+
+=== 4. Task 2: Atomic postAndAssign -> Worker Submit -> Clock +65s -> Trustless Finalize (2.00 USDC) ===
+Poster postAndAssign #2: tx=0x46e216c8380f0ef5eb4aed3a8c3252dde1b601eca43b368dc42bf7fca61556f0 (worker=0x70997970C51812dc3A010C7d01b50e0d17dc79C8)
+Worker submitted #2   : tx=0x10013bdecef5cf7c28fe72d3d4b3e7254da5ce46838882148accab06fceb225f | status=Submitted
+Worker finalized #2   : tx=0x5376593a99894b3f8c0cab99d30a23a359f52d3f5e7491cfb93c546d513af465 | status=Accepted
+
+=== 4b. Task 3 (Dispute -> Arbiter 50/50 Split) & Task 4 (Unclaimed Cancel 0% Fee) ===
+Arbiter resolved #3   : tx=0xcea699128fbea1636d9dba6f4d0f5541c3863c5768fa23afc416b001e58e8bde | status=Resolved (50/50 split: 2 USDC refunded, 1.99 USDC worker, 0.01 USDC fee)
+Poster cancelled #4  : tx=0x127200c9edb4e120519cbef60378aa39617ba1a04ecede13f3fe4fd5e9425e7d | status=Cancelled (100% refunded, 0 fee)
+
+=== 5. Final On-Chain Settlement Balances ===
+Poster balance        : 17.000000 USDC (started 25, net spent 8 after 2 refund + 3 cancel)
+Worker balance        : 7.960000 USDC (expected 7.960000 across Tasks 1, 2, 3)
+Protocol fee balance  : 0.040000 USDC (expected 0.040000 at 50 bps)

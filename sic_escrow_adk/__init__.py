@@ -1,29 +1,35 @@
+from .adk_tools import (
+    ALL_MCP_TOOL_NAMES,
+    ARBITER_TOOL_NAMES,
+    POSTER_TOOL_NAMES,
+    READONLY_TOOL_NAMES,
+    WORKER_TOOL_NAMES,
+    Role,
+    build_adk_function_tools,
+    build_adk_mcp_toolset,
+    build_sic_adk_agent,
+    resolve_mcp_command,
+    tools_for_role,
+)
 from .guardrails import (
-     BASE_MAINNET_CHAIN_ID,
+    BASE_MAINNET_CHAIN_ID,
     SUPPORTED_CHAIN_IDS,
     SicConfigError,
     SicSafetyConfig,
     assert_chain_allowed,
     assert_spend_within_cap,
+    probe_rpc_chain_id,
     redact_secrets,
-)
-from .adk_tools import (
-    ARBITER_TOOL_NAMES,
-    POSTER_TOOL_NAMES,
-    READONLY_TOOL_NAMES,
-    WORKER_TOOL_NAMES,
-    build_adk_function_tools,
-    build_adk_mcp_toolset,
-    resolve_mcp_command,
-    tools_for_role,
 )
 from .mcp_stdio import SicMcpStdioClient
 
 __all__ = [
+    "ALL_MCP_TOOL_NAMES",
     "ARBITER_TOOL_NAMES",
     "BASE_MAINNET_CHAIN_ID",
     "POSTER_TOOL_NAMES",
     "READONLY_TOOL_NAMES",
+    "Role",
     "SUPPORTED_CHAIN_IDS",
     "SicConfigError",
     "SicMcpStdioClient",
@@ -33,6 +39,8 @@ __all__ = [
     "assert_spend_within_cap",
     "build_adk_function_tools",
     "build_adk_mcp_toolset",
+    "build_sic_adk_agent",
+    "probe_rpc_chain_id",
     "redact_secrets",
     "resolve_mcp_command",
     "tools_for_role",

@@ -1,0 +1,27 @@
+{
+  "adkRunnerActive": true,
+  "dryRunVerified": true,
+  "task1Status": "Accepted",
+  "task2Status": "Accepted",
+  "task3Status": "Resolved",
+  "task4Status": "Cancelled",
+  "posterUsdc": "17.000000",
+  "workerUsdc": "7.960000",
+  "feeRecipientUsdc": "0.040000",
+  "escrowResidualUsdc": "0.000000",
+  "txHashes": {
+    "post1": "0xc13c53fc4a73629b4c28fd478ead936586536793a93ab82c915c293e05dcdfc7",
+    "claim1": "0x866de3475d649211fab106420a2f6b0cff397531b8a48eb0146c575845de3c16",
+    "submit1": "0xd91df2e7ed26bda363cd885999ee3426c36b49594c5f2d09e59eeba8e5b06b95",
+    "accept1": "0x6bc2f96850204a0c27e338d4c7c3b4fa4c647b1375de892b2bf730374928ac8f",
+    "post2": "0x46e216c8380f0ef5eb4aed3a8c3252dde1b601eca43b368dc42bf7fca61556f0",
+    "submit2": "0x10013bdecef5cf7c28fe72d3d4b3e7254da5ce46838882148accab06fceb225f",
+    "finalize2": "0x5376593a99894b3f8c0cab99d30a23a359f52d3f5e7491cfb93c546d513af465",
+    "post3": "0x1dc8b1e63523d023e4bf15e7133f492fd1c32c3f1dffa6537e04b50fe9c36766",
+    "submit3": "0xe8106e8e9cc0f1c543ceaec2be3ada404333ef1f8a1c52542896ec45670a1a1e",
+    "dispute3": "0x7e63e62f7d1730a63e97ae0008250de114d46f59ac21793a5cce9c4957bcbc2e",
+    "resolve3": "0xcea699128fbea1636d9dba6f4d0f5541c3863c5768fa23afc416b001e58e8bde",
+    "post4": "0x2204759f347e607189289ca795a51e5fbcf1b032e3d44d78cdb82de1713a832b",
+    "cancel4": "0x127200c9edb4e120519cbef60378aa39617ba1a04ecede13f3fe4fd5e9425e7d"
+  }
+}

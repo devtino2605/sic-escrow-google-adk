@@ -8,7 +8,7 @@
     "demo": "node scripts/run_two_agent_anvil_demo.mjs --execute",
     "demo:dry-run": "node scripts/run_two_agent_anvil_demo.mjs",
     "test:node": "node --test --test-force-exit tests/mcp_settlement.test.mjs",
-    "test": "node --test --test-force-exit tests/mcp_settlement.test.mjs && pytest -q",
+    "test": "node --test --test-force-exit tests/mcp_settlement.test.mjs && python -m pytest -q",
     "verify:mainnet": "python -m sic_escrow_adk.verify_mainnet"
   },
   "dependencies": {

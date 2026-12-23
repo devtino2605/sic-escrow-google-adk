@@ -36,6 +36,10 @@ WORKER_TOOL_NAMES = READONLY_TOOL_NAMES + (
 
 ARBITER_TOOL_NAMES = READONLY_TOOL_NAMES + ("sic_resolve",)
 
+ALL_MCP_TOOL_NAMES = frozenset(
+    READONLY_TOOL_NAMES + POSTER_TOOL_NAMES + WORKER_TOOL_NAMES + ARBITER_TOOL_NAMES
+)
+
 
 def tools_for_role(role: Role) -> tuple[str, ...]:
     if role == "readonly":
@@ -53,7 +57,7 @@ def resolve_mcp_command(repo_root: str | os.PathLike[str] | None = None) -> list
     """
     Prefer a locally installed node_modules/sic-escrow-mcp/dist/mcp.js binary when available so
     two concurrent agents (poster + worker) never hit the shared `npx -y` cache race; otherwise
-    fall back to `npx -y sic-escrow-mcp`.
+    fall back to `npx -y sic-escrow-mcp@0.1.0`.
     """
     base = pathlib.Path(repo_root) if repo_root else pathlib.Path(__file__).resolve().parent.parent
     local_bin = base / "node_modules" / "sic-escrow-mcp" / "dist" / "mcp.js"
@@ -61,26 +65,34 @@ def resolve_mcp_command(repo_root: str | os.PathLike[str] | None = None) -> list
     if local_bin.exists():
         return [node_exe, str(local_bin)]
     npx_exe = shutil.which("npx.cmd") or shutil.which("npx") or "npx"
-    return [npx_exe, "-y", "sic-escrow-mcp"]
+    return [npx_exe, "-y", "sic-escrow-mcp@0.1.0"]
 
 
 def build_adk_mcp_toolset(
     config: SicSafetyConfig,
     role: Role = "readonly",
     repo_root: str | os.PathLike[str] | None = None,
+    timeout: float = 15.0,
 ) -> Any:
     """
-    Build a native Google ADK `McpToolset` (google.adk.tools.mcp_tool.McpToolset) filtered strictly
-    to the allowed SIC tools for `role`. Raises ImportError with install hint if google-adk is absent.
+    Build a native Google ADK `McpToolset` filtered strictly to the allowed SIC tools for `role`,
+    using ADK's recommended `StdioConnectionParams` wrapper and omitting signing keys for `readonly`.
     """
     allowed = list(tools_for_role(role))
     cmd = resolve_mcp_command(repo_root)
-    from google.adk.tools.mcp_tool.mcp_toolset import McpToolset, StdioServerParameters
+    from google.adk.tools.mcp_tool.mcp_toolset import (
+        McpToolset,
+        StdioConnectionParams,
+        StdioServerParameters,
+    )
 
     env = dict(os.environ)
-    env.update(config.to_mcp_env())
+    for k in ("SIC_PRIVATE_KEY", "PRIVATE_KEY", "POSTER_PRIVATE_KEY", "WORKER_PRIVATE_KEY"):
+        env.pop(k, None)
+    env.update(config.to_mcp_env(include_private_key=(role != "readonly")))
+    server_params = StdioServerParameters(command=cmd[0], args=cmd[1:], env=env)
     return McpToolset(
-        connection_params=StdioServerParameters(command=cmd[0], args=cmd[1:], env=env),
+        connection_params=StdioConnectionParams(server_params=server_params, timeout=timeout),
         tool_filter=allowed,
     )
 
@@ -91,16 +103,17 @@ def build_adk_function_tools(
     repo_root: str | os.PathLike[str] | None = None,
 ) -> list[Callable[..., dict[str, Any]]]:
     """
-    Return typed Python callables directly compatible with Google ADK `Agent(tools=[...])` (or
-    `google.adk.tools.FunctionTool`), scoped strictly to `role` and backed by `sic-escrow-mcp`.
+    Return typed Python callables directly compatible with Google ADK `Agent(tools=[...])`,
+    scoped strictly to `role` and backed by `sic-escrow-mcp`.
     """
     allowed = set(tools_for_role(role))
     cmd = resolve_mcp_command(repo_root)
+    include_pk = role != "readonly"
 
     def _invoke(tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
         if tool_name not in allowed:
             raise PermissionError(f"Role '{role}' is not permitted to invoke '{tool_name}'.")
-        with SicMcpStdioClient(config, cmd) as client:
+        with SicMcpStdioClient(config, cmd, include_private_key=include_pk) as client:
             return client.call_tool(tool_name, args)
 
     def sic_config() -> dict[str, Any]:
@@ -123,8 +136,8 @@ def build_adk_function_tools(
         """Preview worker payout, fee, and poster refund for a dispute split in bps (0..10000)."""
         return _invoke("sic_preview_resolve", {"taskId": str(task_id), "workerBps": str(worker_bps)})
 
-    def sic_post_task(spec: str, amount_usdc: str, in_seconds: int = 3600, worker: str | None = None) -> dict[str, Any]:
-        """Post (or atomically postAndAssign when worker is given) a USDC-escrowed SIC task."""
+    def sic_post_task(spec: str, amount_usdc: str, in_seconds: int = 3600, worker: str = "") -> dict[str, Any]:
+        """Post (or atomically postAndAssign when worker is non-empty) a USDC-escrowed SIC task."""
         assert_spend_within_cap(amount_usdc, config.max_task_usdc)
         payload: dict[str, Any] = {"spec": spec, "amountUsdc": amount_usdc, "inSeconds": str(in_seconds)}
         if worker:
@@ -185,3 +198,20 @@ def build_adk_function_tools(
         ("sic_resolve", sic_resolve),
     ]
     return [fn for name, fn in catalog if name in allowed]
+
+
+def build_sic_adk_agent(
+    config: SicSafetyConfig,
+    role: Role = "readonly",
+    model: Any = "gemini-2.5-flash",
+    name: str | None = None,
+    instruction: str | None = None,
+    repo_root: str | os.PathLike[str] | None = None,
+) -> Any:
+    """Construct a Google ADK `Agent` wired with role-scoped SIC Escrow tools."""
+    from google.adk.agents import Agent
+
+    agent_name = name or f"sic_{role}_agent"
+    agent_instruction = instruction or f"Execute SIC USDC escrow operations strictly within the {role} role."
+    tools = build_adk_function_tools(config, role=role, repo_root=repo_root)
+    return Agent(name=agent_name, model=model, instruction=agent_instruction, tools=tools)

@@ -1,0 +1,104 @@
+{
+  "package": "sic-escrow-mcp@0.1.0",
+  "toolCount": 15,
+  "all15Matched": true,
+  "tools": [
+    {
+      "name": "sic_accept",
+      "properties": [
+        "taskId"
+      ]
+    },
+    {
+      "name": "sic_assign_worker",
+      "properties": [
+        "taskId",
+        "worker"
+      ]
+    },
+    {
+      "name": "sic_cancel",
+      "properties": [
+        "taskId"
+      ]
+    },
+    {
+      "name": "sic_claim",
+      "properties": [
+        "taskId"
+      ]
+    },
+    {
+      "name": "sic_config",
+      "properties": []
+    },
+    {
+      "name": "sic_dispute",
+      "properties": [
+        "reason",
+        "taskId"
+      ]
+    },
+    {
+      "name": "sic_finalize",
+      "properties": [
+        "taskId"
+      ]
+    },
+    {
+      "name": "sic_list_tasks",
+      "properties": []
+    },
+    {
+      "name": "sic_post_task",
+      "properties": [
+        "amount",
+        "amountUsdc",
+        "deadline",
+        "inSeconds",
+        "spec",
+        "worker"
+      ]
+    },
+    {
+      "name": "sic_preview_resolve",
+      "properties": [
+        "taskId",
+        "workerBps"
+      ]
+    },
+    {
+      "name": "sic_quote",
+      "properties": [
+        "amount",
+        "amountUsdc"
+      ]
+    },
+    {
+      "name": "sic_read_task",
+      "properties": [
+        "taskId"
+      ]
+    },
+    {
+      "name": "sic_refund",
+      "properties": [
+        "taskId"
+      ]
+    },
+    {
+      "name": "sic_resolve",
+      "properties": [
+        "taskId",
+        "workerShareBps"
+      ]
+    },
+    {
+      "name": "sic_submit",
+      "properties": [
+        "result",
+        "taskId"
+      ]
+    }
+  ]
+}

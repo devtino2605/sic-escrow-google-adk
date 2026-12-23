@@ -105,35 +105,56 @@ function startLocalJsonRpcServer() {
   });
 }
 
-function callPythonAdkRole(envOverrides, role, codeSnippet) {
-  const pyCode = `
-import json, sys
-sys.path.insert(0, ${JSON.stringify(ROOT)})
-from sic_escrow_adk import SicSafetyConfig, build_adk_function_tools
-cfg = SicSafetyConfig.from_env()
-tools = {fn.__name__: fn for fn in build_adk_function_tools(cfg, role=${JSON.stringify(role)}, repo_root=${JSON.stringify(ROOT)})}
-res = ${codeSnippet}
-print(json.dumps(res))
-`;
-  return new Promise((resolve, reject) => {
-    const child = spawn("python", ["-c", pyCode], {
-      cwd: ROOT,
-      env: { ...process.env, ...envOverrides },
-      windowsHide: true,
-    });
-    let out = "";
-    let err = "";
-    child.stdout.on("data", (d) => { out += d.toString("utf8"); });
-    child.stderr.on("data", (d) => { err += d.toString("utf8"); });
-    child.on("close", (code) => {
-      if (code !== 0) return reject(new Error(`Python ADK (${role}) failed (${code}): ${err || out}`));
-      try {
-        resolve(JSON.parse(out.trim()));
-      } catch (e) {
-        reject(new Error(`Invalid JSON from Python ADK: ${out} / ${err}`));
-      }
-    });
+const PYTHON_BIN = process.env.SIC_PYTHON_BIN || "python";
+
+function startPersistentAdkWorker() {
+  const workerScript = path.join(ROOT, "scripts", "adk_agent_worker.py");
+  const child = spawn(PYTHON_BIN, ["-u", workerScript], {
+    cwd: ROOT,
+    env: { ...process.env },
+    windowsHide: true,
   });
+  let buf = "";
+  let stderrBuf = "";
+  const pending = [];
+  child.stderr.on("data", (d) => { stderrBuf += d.toString("utf8"); });
+  child.stdout.on("data", (chunk) => {
+    buf += chunk.toString("utf8");
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line.startsWith("__ADK_JSON__")) continue;
+      const jsonPart = line.slice("__ADK_JSON__".length);
+      const waiter = pending.shift();
+      if (waiter) {
+        try {
+          const parsed = JSON.parse(jsonPart);
+          if (parsed.ok) waiter.resolve(parsed.res);
+          else waiter.reject(new Error(parsed.err));
+        } catch (e) {
+          waiter.reject(e);
+        }
+      }
+    }
+  });
+  child.on("close", (code) => {
+    while (pending.length > 0) {
+      const w = pending.shift();
+      w.reject(new Error(`ADK worker exited (${code}): ${stderrBuf}`));
+    }
+  });
+  return {
+    invoke(envOverrides, role, toolName, toolArgs) {
+      return new Promise((resolve, reject) => {
+        pending.push({ resolve, reject });
+        child.stdin.write(JSON.stringify({ env: envOverrides, role, toolName, toolArgs }) + "\n");
+      });
+    },
+    close() {
+      try { child.stdin.end(); child.kill(); } catch {}
+    },
+  };
 }
 
 export async function runDemo({ execute = false, quiet = false } = {}) {
@@ -154,6 +175,8 @@ export async function runDemo({ execute = false, quiet = false } = {}) {
   }
 
   const { rpcUrl, close } = await startLocalJsonRpcServer();
+  const adkWorker = startPersistentAdkWorker();
+  const invokeAdkAgentTool = (env, role, tool, args) => adkWorker.invoke(env, role, tool, args);
 
   try {
     const localChain = defineChain({
@@ -208,99 +231,113 @@ export async function runDemo({ execute = false, quiet = false } = {}) {
     };
 
     log("\n=== 2. Verifying Safe Dry-Run Guardrail via Google ADK Poster Tool (writes disabled) ===");
-    const dryPreview = await callPythonAdkRole(
+    const dryPreview = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: POSTER_PK, SIC_MCP_ALLOW_WRITES: "false" },
       "poster",
-      'tools["sic_post_task"]("Audit OpenAPI specification", "4")'
+      "sic_post_task",
+      { spec: "Audit OpenAPI specification", amount_usdc: "4" }
     );
     log(`Dry-run preview       : dryRun=${dryPreview.dryRun}, writesEnabled=${dryPreview.writesEnabled}, feeUsdc=${dryPreview.feeUsdc}, workerNetUsdc=${dryPreview.workerNetUsdc}`);
 
     log("\n=== 3. Task 1: Open Bounty -> Worker Claim -> Submit -> Poster Accept (4.00 USDC) ===");
-    const post1 = await callPythonAdkRole(
+    const post1 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: POSTER_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "poster",
-      'tools["sic_post_task"]("Task 1: Verify JSON schema compatibility across v1 and v2", "4", 3600)'
+      "sic_post_task",
+      { spec: "Task 1: Verify JSON schema compatibility across v1 and v2", amount_usdc: "4", in_seconds: 3600 }
     );
     log(`Poster posted Task #${post1.taskId} : tx=${post1.tx} (locked ${post1.amountUsdc} USDC)`);
 
-    const claim1 = await callPythonAdkRole(
+    const claim1 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: WORKER_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "worker",
-      'tools["sic_claim"]("1")'
+      "sic_claim",
+      { task_id: "1" }
     );
     log(`Worker claimed Task #1: tx=${claim1.tx} | status=${claim1.status}`);
 
-    const sub1 = await callPythonAdkRole(
+    const sub1 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: WORKER_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "worker",
-      'tools["sic_submit"]("1", "Verified 14 endpoints; zero breaking field removals in v2.")'
+      "sic_submit",
+      { task_id: "1", result: "Verified 14 endpoints; zero breaking field removals in v2." }
     );
     log(`Worker submitted #1   : tx=${sub1.tx} | status=${sub1.status}`);
 
-    const acc1 = await callPythonAdkRole(
+    const acc1 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: POSTER_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "poster",
-      'tools["sic_accept"]("1")'
+      "sic_accept",
+      { task_id: "1" }
     );
     log(`Poster accepted #1    : tx=${acc1.tx} | status=${acc1.status}`);
 
     log("\n=== 4. Task 2: Atomic postAndAssign -> Worker Submit -> Clock +65s -> Trustless Finalize (2.00 USDC) ===");
-    const post2 = await callPythonAdkRole(
+    const post2 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: POSTER_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "poster",
-      `tools["sic_post_task"]("Task 2: Generate deterministic CSV diff summary", "2", 3600, ${JSON.stringify(workerAcc.address)})`
+      "sic_post_task",
+      { spec: "Task 2: Generate deterministic CSV diff summary", amount_usdc: "2", in_seconds: 3600, worker: workerAcc.address }
     );
     log(`Poster postAndAssign #${post2.taskId}: tx=${post2.tx} (worker=${post2.worker})`);
 
-    const sub2 = await callPythonAdkRole(
+    const sub2 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: WORKER_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "worker",
-      'tools["sic_submit"]("2", "Summary complete: 128 rows added, 4 rows normalized.")'
+      "sic_submit",
+      { task_id: "2", result: "Summary complete: 128 rows added, 4 rows normalized." }
     );
     log(`Worker submitted #2   : tx=${sub2.tx} | status=${sub2.status}`);
 
     await pub.request({ method: "evm_increaseTime", params: [65] });
     await pub.request({ method: "evm_mine", params: [] });
 
-    const fin2 = await callPythonAdkRole(
+    const fin2 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: WORKER_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "worker",
-      'tools["sic_finalize"]("2")'
+      "sic_finalize",
+      { task_id: "2" }
     );
     log(`Worker finalized #2   : tx=${fin2.tx} | status=${fin2.status}`);
 
     log("\n=== 4b. Task 3 (Dispute -> Arbiter 50/50 Split) & Task 4 (Unclaimed Cancel 0% Fee) ===");
-    const post3 = await callPythonAdkRole(
+    const post3 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: POSTER_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "poster",
-      `tools["sic_post_task"]("Task 3: Partial delivery dispute test", "4", 3600, ${JSON.stringify(workerAcc.address)})`
+      "sic_post_task",
+      { spec: "Task 3: Partial delivery dispute test", amount_usdc: "4", in_seconds: 3600, worker: workerAcc.address }
     );
-    await callPythonAdkRole(
+    const sub3 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: WORKER_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "worker",
-      'tools["sic_submit"]("3", "Partial output delivered.")'
+      "sic_submit",
+      { task_id: "3", result: "Partial output delivered." }
     );
-    await callPythonAdkRole(
+    const disp3 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: POSTER_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "poster",
-      'tools["sic_dispute"]("3", "Half of requested endpoints covered.")'
+      "sic_dispute",
+      { task_id: "3", reason: "Half of requested endpoints covered." }
     );
-    const res3 = await callPythonAdkRole(
+    const res3 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: TREASURY_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "arbiter",
-      'tools["sic_resolve"]("3", 5000)'
+      "sic_resolve",
+      { task_id: "3", worker_share_bps: 5000 }
     );
     log(`Arbiter resolved #3   : tx=${res3.tx} | status=${res3.status} (50/50 split: 2 USDC refunded, 1.99 USDC worker, 0.01 USDC fee)`);
 
-    const post4 = await callPythonAdkRole(
+    const post4 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: POSTER_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "poster",
-      'tools["sic_post_task"]("Task 4: Unclaimed task cancellation test", "3", 3600)'
+      "sic_post_task",
+      { spec: "Task 4: Unclaimed task cancellation test", amount_usdc: "3", in_seconds: 3600 }
     );
-    const can4 = await callPythonAdkRole(
+    const can4 = await invokeAdkAgentTool(
       { ...baseEnv, SIC_PRIVATE_KEY: POSTER_PK, SIC_MCP_ALLOW_WRITES: "true" },
       "poster",
-      'tools["sic_cancel"]("4")'
+      "sic_cancel",
+      { task_id: "4" }
     );
     log(`Poster cancelled #${post4.taskId}  : tx=${can4.tx} | status=${can4.status} (100% refunded, 0 fee)`);
 
@@ -308,13 +345,18 @@ export async function runDemo({ execute = false, quiet = false } = {}) {
     const workerBal = await pub.readContract({ address: usdcAddr, abi: mockUsdc.abi, functionName: "balanceOf", args: [workerAcc.address] });
     const feeBal = await pub.readContract({ address: usdcAddr, abi: mockUsdc.abi, functionName: "balanceOf", args: [treasuryAcc.address] });
 
+    const escrowBal = await pub.readContract({ address: usdcAddr, abi: mockUsdc.abi, functionName: "balanceOf", args: [escrowAddr] });
     const summary = {
+      adkRunnerActive: Boolean(post1._adkRunner),
       dryRunVerified: dryPreview.dryRun === true,
       task1Status: acc1.status,
       task2Status: fin2.status,
+      task3Status: res3.status,
+      task4Status: can4.status,
       posterUsdc: formatUnitsExact(posterBal, 6),
       workerUsdc: formatUnitsExact(workerBal, 6),
       feeRecipientUsdc: formatUnitsExact(feeBal, 6),
+      escrowResidualUsdc: formatUnitsExact(escrowBal, 6),
       txHashes: {
         post1: post1.tx,
         claim1: claim1.tx,
@@ -323,6 +365,12 @@ export async function runDemo({ execute = false, quiet = false } = {}) {
         post2: post2.tx,
         submit2: sub2.tx,
         finalize2: fin2.tx,
+        post3: post3.tx,
+        submit3: sub3.tx,
+        dispute3: disp3.tx,
+        resolve3: res3.tx,
+        post4: post4.tx,
+        cancel4: can4.tx,
       },
     };
 
@@ -332,6 +380,7 @@ export async function runDemo({ execute = false, quiet = false } = {}) {
     log(`Protocol fee balance  : ${summary.feeRecipientUsdc} USDC (expected 0.040000 at 50 bps)`);
     return summary;
   } finally {
+    adkWorker.close();
     await close();
   }
 }
@@ -339,8 +388,16 @@ export async function runDemo({ execute = false, quiet = false } = {}) {
 const isMain = process.argv[1] && path.basename(process.argv[1]) === "run_two_agent_anvil_demo.mjs";
 if (isMain) {
   const execute = process.argv.includes("--execute") || process.env.SIC_DEMO_EXECUTE === "true";
+  const jsonOutIdx = process.argv.indexOf("--write-report");
+  const reportPath = jsonOutIdx >= 0 ? process.argv[jsonOutIdx + 1] : null;
   runDemo({ execute })
-    .then(() => process.exit(0))
+    .then((summary) => {
+      if (reportPath) {
+        fs.mkdirSync(path.dirname(path.resolve(reportPath)), { recursive: true });
+        fs.writeFileSync(path.resolve(reportPath), JSON.stringify(summary, null, 2) + "\n", "utf8");
+      }
+      process.exit(0);
+    })
     .catch((err) => {
       console.error(err.message || err);
       process.exit(1);

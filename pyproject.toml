@@ -8,12 +8,12 @@ version = "0.1.0"
 description = "Role-scoped Google ADK (Agent Development Kit) tools for SIC USDC task escrow on Base via sic-escrow-mcp"
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-adk = ["google-adk>=0.3.0"]
-dev = ["pytest>=8.0.0"]
+adk = ["google-adk>=2.0.0", "mcp>=1.0.0"]
+dev = ["pytest>=8.0.0", "google-adk>=2.0.0", "mcp>=1.0.0"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

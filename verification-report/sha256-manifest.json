@@ -1,0 +1,67 @@
+{
+  "framework": "google-adk",
+  "mcpServer": "sic-escrow-mcp@0.1.0",
+  "deterministicNoApiKey": true,
+  "files": [
+    {
+      "path": "pyproject.toml",
+      "bytes": 537,
+      "sha256": "f9be8eea213a69fe2268b2d83f0856aa27a039c7e3571b5a483f20dfeb182338"
+    },
+    {
+      "path": "package.json",
+      "bytes": 818,
+      "sha256": "151693173f2d56ef4b6eaac2e31563e28cef374a69a554e8ce865597fd1724b0"
+    },
+    {
+      "path": "sic_escrow_adk/__init__.py",
+      "bytes": 1070,
+      "sha256": "d5cfe45de987764def472f7b80aa9f155186948c1b1dc82774d0f9bb63b62602"
+    },
+    {
+      "path": "sic_escrow_adk/adk_tools.py",
+      "bytes": 8853,
+      "sha256": "018bfe2323bf7c9c05902f78f36e3b1480c450ba4218449f4ab93658ee664eca"
+    },
+    {
+      "path": "sic_escrow_adk/guardrails.py",
+      "bytes": 5252,
+      "sha256": "1f82f10f63fa5e88cd4d22f565253351bc706bb4db3dad13d6bed7518a489da5"
+    },
+    {
+      "path": "sic_escrow_adk/mcp_stdio.py",
+      "bytes": 4959,
+      "sha256": "4557b854274d5bfb04e1d216289a2c14ddb06183083a6dc0e1325232cf1d07fd"
+    },
+    {
+      "path": "sic_escrow_adk/verify_mainnet.py",
+      "bytes": 1452,
+      "sha256": "4dc69deb0b9307324991a57a7da64aa9bc86d4b434647362b6b326c20cc06011"
+    },
+    {
+      "path": "scripts/adk_agent_worker.py",
+      "bytes": 2931,
+      "sha256": "33ec3dad7eb0ff4808b347e865025c7da8b32fd94afefbc489eaa3441eba59bf"
+    },
+    {
+      "path": "scripts/run_two_agent_anvil_demo.mjs",
+      "bytes": 16215,
+      "sha256": "0d19add9a63f39418bc43322a9fae9c258e0745f8fea1f9ed529e8de87f06e45"
+    },
+    {
+      "path": "tests/test_adk_tools.py",
+      "bytes": 9623,
+      "sha256": "358adc7b9e8dfff5d22483082904d2f0c84f9e2919e976ec46794d4aa6e48097"
+    },
+    {
+      "path": "tests/mcp_settlement.test.mjs",
+      "bytes": 910,
+      "sha256": "393d612abef50f2901d5d767b45a88d66f973f64d0cef6492130524ed7526277"
+    },
+    {
+      "path": "verification-report/mcp-schema-parity.json",
+      "bytes": 1620,
+      "sha256": "7e0ef451fe03488112478e3d2ece7372f4173d39e49413fa5a735dd71b81c46a"
+    }
+  ]
+}
