@@ -5,8 +5,8 @@
   "files": [
     {
       "path": "pyproject.toml",
-      "bytes": 537,
-      "sha256": "f9be8eea213a69fe2268b2d83f0856aa27a039c7e3571b5a483f20dfeb182338"
+      "bytes": 586,
+      "sha256": "27ec87de0b78838a951067e72ac58ee4d3b90d4fdb875fe73cba19d6de6d5cfb"
     },
     {
       "path": "package.json",
