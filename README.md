@@ -5,7 +5,7 @@ Role-scoped [Google ADK (Agent Development Kit)](https://google.github.io/adk-do
 ## Install
 
 ```bash
-npm ci
+npm ci --omit=optional
 pip install -e ".[dev]"   # Python 3.11-3.13, installs google-adk + mcp + pytest
 ```
 
