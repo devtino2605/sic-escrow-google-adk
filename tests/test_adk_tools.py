@@ -79,3 +79,16 @@ def test_function_tool_surface_and_local_mcp_binary_resolution():
     assert "sic_post_task" not in worker_fns
     cmd = resolve_mcp_command()
     assert any("mcp.js" in part or "sic-escrow-mcp" in part for part in cmd)
+
+
+def test_arbiter_role_surface():
+    cfg = SicSafetyConfig.from_env({
+        "SIC_RPC_URL": "http://127.0.0.1:8545",
+        "SIC_ESCROW_ADDRESS": "0x0000000000000000000000000000000000000001",
+        "SIC_USDC_ADDRESS": "0x0000000000000000000000000000000000000002",
+    })
+    arb_fns = {f.__name__: f for f in build_adk_function_tools(cfg, role="arbiter")}
+    assert "sic_resolve" in arb_fns
+    assert "sic_preview_resolve" in arb_fns
+    assert "sic_post_task" not in arb_fns
+    assert "sic_claim" not in arb_fns

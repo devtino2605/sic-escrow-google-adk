@@ -269,6 +269,41 @@ export async function runDemo({ execute = false, quiet = false } = {}) {
     );
     log(`Worker finalized #2   : tx=${fin2.tx} | status=${fin2.status}`);
 
+    log("\n=== 4b. Task 3 (Dispute -> Arbiter 50/50 Split) & Task 4 (Unclaimed Cancel 0% Fee) ===");
+    const post3 = await callPythonAdkRole(
+      { ...baseEnv, SIC_PRIVATE_KEY: POSTER_PK, SIC_MCP_ALLOW_WRITES: "true" },
+      "poster",
+      `tools["sic_post_task"]("Task 3: Partial delivery dispute test", "4", 3600, ${JSON.stringify(workerAcc.address)})`
+    );
+    await callPythonAdkRole(
+      { ...baseEnv, SIC_PRIVATE_KEY: WORKER_PK, SIC_MCP_ALLOW_WRITES: "true" },
+      "worker",
+      'tools["sic_submit"]("3", "Partial output delivered.")'
+    );
+    await callPythonAdkRole(
+      { ...baseEnv, SIC_PRIVATE_KEY: POSTER_PK, SIC_MCP_ALLOW_WRITES: "true" },
+      "poster",
+      'tools["sic_dispute"]("3", "Half of requested endpoints covered.")'
+    );
+    const res3 = await callPythonAdkRole(
+      { ...baseEnv, SIC_PRIVATE_KEY: TREASURY_PK, SIC_MCP_ALLOW_WRITES: "true" },
+      "arbiter",
+      'tools["sic_resolve"]("3", 5000)'
+    );
+    log(`Arbiter resolved #3   : tx=${res3.tx} | status=${res3.status} (50/50 split: 2 USDC refunded, 1.99 USDC worker, 0.01 USDC fee)`);
+
+    const post4 = await callPythonAdkRole(
+      { ...baseEnv, SIC_PRIVATE_KEY: POSTER_PK, SIC_MCP_ALLOW_WRITES: "true" },
+      "poster",
+      'tools["sic_post_task"]("Task 4: Unclaimed task cancellation test", "3", 3600)'
+    );
+    const can4 = await callPythonAdkRole(
+      { ...baseEnv, SIC_PRIVATE_KEY: POSTER_PK, SIC_MCP_ALLOW_WRITES: "true" },
+      "poster",
+      'tools["sic_cancel"]("4")'
+    );
+    log(`Poster cancelled #${post4.taskId}  : tx=${can4.tx} | status=${can4.status} (100% refunded, 0 fee)`);
+
     const posterBal = await pub.readContract({ address: usdcAddr, abi: mockUsdc.abi, functionName: "balanceOf", args: [posterAcc.address] });
     const workerBal = await pub.readContract({ address: usdcAddr, abi: mockUsdc.abi, functionName: "balanceOf", args: [workerAcc.address] });
     const feeBal = await pub.readContract({ address: usdcAddr, abi: mockUsdc.abi, functionName: "balanceOf", args: [treasuryAcc.address] });
@@ -292,9 +327,9 @@ export async function runDemo({ execute = false, quiet = false } = {}) {
     };
 
     log("\n=== 5. Final On-Chain Settlement Balances ===");
-    log(`Poster balance        : ${summary.posterUsdc} USDC (started 25, spent 6)`);
-    log(`Worker balance        : ${summary.workerUsdc} USDC (expected 5.97 after 0.50% fee)`);
-    log(`Protocol fee balance  : ${summary.feeRecipientUsdc} USDC (expected 0.03 at 50 bps)`);
+    log(`Poster balance        : ${summary.posterUsdc} USDC (started 25, net spent 8 after 2 refund + 3 cancel)`);
+    log(`Worker balance        : ${summary.workerUsdc} USDC (expected 7.960000 across Tasks 1, 2, 3)`);
+    log(`Protocol fee balance  : ${summary.feeRecipientUsdc} USDC (expected 0.040000 at 50 bps)`);
     return summary;
   } finally {
     await close();

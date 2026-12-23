@@ -12,7 +12,7 @@ test("two Google ADK role-scoped agents settle both accept and finalize flows vi
   assert.equal(res.dryRunVerified, true);
   assert.equal(res.task1Status, "Accepted");
   assert.equal(res.task2Status, "Accepted");
-  assert.equal(res.posterUsdc, "19.000000");
-  assert.equal(res.workerUsdc, "5.970000");
-  assert.equal(res.feeRecipientUsdc, "0.030000");
+  assert.equal(res.posterUsdc, "17.000000");
+  assert.equal(res.workerUsdc, "7.960000");
+  assert.equal(res.feeRecipientUsdc, "0.040000");
 });
