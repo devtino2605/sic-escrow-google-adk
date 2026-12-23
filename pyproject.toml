@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sic-escrow-google-adk"
+version = "0.1.0"
+description = "Role-scoped Google ADK (Agent Development Kit) tools for SIC USDC task escrow on Base via sic-escrow-mcp"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+adk = ["google-adk>=0.3.0"]
+dev = ["pytest>=8.0.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

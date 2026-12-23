@@ -1,0 +1,22 @@
+{
+  "name": "sic-escrow-google-adk",
+  "version": "0.1.0",
+  "description": "Role-scoped Google ADK (Agent Development Kit) integration for SIC USDC task escrow on Base via sic-escrow-mcp.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "demo": "node scripts/run_two_agent_anvil_demo.mjs --execute",
+    "demo:dry-run": "node scripts/run_two_agent_anvil_demo.mjs",
+    "test:node": "node --test --test-force-exit tests/mcp_settlement.test.mjs",
+    "test": "node --test --test-force-exit tests/mcp_settlement.test.mjs && pytest -q"
+  },
+  "dependencies": {
+    "sic-escrow-mcp": "0.1.0",
+    "viem": "^2.38.0"
+  },
+  "devDependencies": {
+    "@openzeppelin/contracts": "^5.1.0",
+    "ganache": "^7.9.2",
+    "solc": "0.8.26"
+  }
+}
